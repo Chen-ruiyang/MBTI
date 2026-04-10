@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>人格深度探索 | MBTI 沉浸式测评</title>
+    <!-- 引入 EmailJS -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        :root {
+            --brand-color: #7B61FF; 
+            --brand-light: #F0EDFF;
+            --brand-hover: #6347D1;
+            --bg-color: #F9FAFB;
+            --text-title: #1A1C23;
+            --text-body: #4A4E57;
+            --card-shadow: 0 20px 50px rgba(0,0,0,0.05);
+        }
+
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; margin: 0; padding: 0; }
+
+        body {
+            font-family: "Inter", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-body);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* 顶部进度条 - 更具质感 */
+        .progress-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 10px;
+            background: #E5E7EB;
+            z-index: 1000;
+        }
+        #progress-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #7B61FF 0%, #A855F7 100%);
+            width: 0%;
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .wrapper {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 60px 20px;
+        }
+
+        /* 测评卡片 */
+        .card {
+            background: #FFFFFF;
+            width: 100%;
+            max-width: 800px;
+            border-radius: 40px;
+            box-shadow: var(--card-shadow);
+            padding: 60px;
+            position: relative;
+            transition: all 0.4s ease;
+        }
+
+        /* 欢迎页动画 */
+        .step-content { animation: fadeIn 0.6s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { font-size: 2.2rem; color: var(--text-title); margin-bottom: 16px; text-align: center; font-weight: 800; }
+        .hero-desc { text-align: center; color: var(--text-body); margin-bottom: 40px; line-height: 1.6; }
+
+        /* 输入设计 */
+        .input-group { margin-bottom: 25px; }
+        .input-group label { display: block; margin-bottom: 10px; font-weight: 600; font-size: 0.9rem; color: var(--text-title); }
+        .input-box {
+            background: #F3F4F6;
+            border: 2px solid transparent;
+            border-radius: 20px;
+            padding: 20px 25px;
+            width: 100%;
+            font-size: 1rem;
+            transition: 0.3s;
+        }
+        .input-box:focus { outline: none; border-color: var(--brand-color); background: #fff; box-shadow: 0 0 0 6px rgba(123, 97, 255, 0.1); }
+
+        /* 题目展示区 */
+        .q-meta { color: var(--brand-color); font-weight: 800; letter-spacing: 2px; font-size: 0.8rem; margin-bottom: 15px; text-align: center; }
+        .q-text {
+            font-size: 1.4rem;
+            font-weight: 700;
+            line-height: 1.5;
+            text-align: center;
+            margin-bottom: 45px;
+            color: var(--text-title);
+        }
+
+        /* 沉浸式选项 */
+        .option-list { display: grid; gap: 16px; }
+        .option-card {
+            border: 2px solid #F3F4F6;
+            border-radius: 24px;
+            padding: 22px 28px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            font-size: 1.05rem;
+            color: var(--text-body);
+            font-weight: 500;
+            background: #fff;
+        }
+        .option-card:hover { transform: scale(1.02); border-color: var(--brand-color); }
+        .option-card.active {
+            background-color: var(--brand-color);
+            border-color: var(--brand-color);
+            color: #fff;
+            box-shadow: 0 10px 20px rgba(123, 97, 255, 0.2);
+        }
+
+        /* 导航按钮 */
+        .nav { display: flex; justify-content: space-between; margin-top: 50px; gap: 20px; }
+        .btn {
+            padding: 18px 40px;
+            border-radius: 100px;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-main { background: var(--brand-color); color: white; flex: 2; box-shadow: 0 10px 20px rgba(123, 97, 255, 0.15); }
+        .btn-main:hover { transform: translateY(-2px); box-shadow: 0 15px 30px rgba(123, 97, 255, 0.25); }
+        .btn-back { background: #F3F4F6; color: var(--text-body); flex: 1; }
+
+        /* 发送动画 */
+        #loading { display: none; text-align: center; padding: 40px; }
+        .pulse-loader {
+            width: 80px; height: 80px; background: var(--brand-light); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; margin: 0 auto 30px;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(0.95); } 70% { transform: scale(1.1); box-shadow: 0 0 0 20px rgba(123, 97, 255, 0); } 100% { transform: scale(0.95); } }
+
+        /* 移动端优化 */
+        @media (max-width: 600px) {
+            .card { padding: 40px 20px; border-radius: 0; min-height: 100vh; }
+            h1 { font-size: 1.8rem; }
+            .q-text { font-size: 1.2rem; }
+            .option-card { padding: 18px 20px; font-size: 0.95rem; }
+            .wrapper { padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="progress-header"><div id="progress-inner"></div></div>
+
+    <div class="wrapper">
+        <div class="card">
+            
+            <!-- STEP 1: WELCOME -->
+            <div id="welcome-step" class="step-content">
+                <h1>深度人格测评</h1>
+                <p class="hero-desc">这是一场关于自我发现的旅程。请放下外界的期待，<br>选择最符合你内心深处“本能反应”的选项。</p>
+                <div class="input-group">
+                    <label>如何称呼您？</label>
+                    <input type="text" id="user-name" class="input-box" placeholder="例如：亚历山大 或 阿强">
+                </div>
+                <div class="input-group">
+                    <label>接收报告的联系方式</label>
+                    <input type="text" id="user-contact" class="input-box" placeholder="请输入您的电子邮箱">
+                </div>
+                <button class="btn btn-main" onclick="startTest()" style="width: 100%;">开启旅程</button>
+            </div>
+
+            <!-- STEP 2: QUIZ -->
+            <div id="quiz-step" class="step-content" style="display: none;">
+                <p class="q-meta" id="q-meta">SCENARIO 1 / 15</p>
+                <div id="q-text" class="q-text">问题加载中...</div>
+                
+                <div class="option-list" id="option-list"></div>
+
+                <div class="nav">
+                    <button class="btn btn-back" id="btn-back" onclick="prevQ()">返回</button>
+                    <button class="btn btn-main" id="btn-next" onclick="nextQ()">下一题</button>
+                    <button class="btn btn-main" id="btn-submit" style="display: none;" onclick="submit()">提交并解锁画像</button>
+                </div>
+            </div>
+
+            <!-- STEP 3: LOADING/SUCCESS -->
+            <div id="loading" class="step-content">
+                <div class="pulse-loader">🧬</div>
+                <h2 id="status-h">正在构建您的人格模型...</h2>
+                <p id="status-p">我们正在将您的潜意识决策路径与核心心理特质进行匹配</p>
+            </div>
+
+        </div>
+    </div>
+
+<script>
+    (function(){ emailjs.init("EA4dl-ivc7XImSGC8"); })();
+
+    const quizData = [
+        { 
+            q: "【剧本环境】你正赶往一场可能改变你一生的重要会面。就在即将抵达时，候机大厅的广播突然刺耳地响起：你所乘坐的航班因天气无限期延误。最初的 10 分钟内，你的心理状态是？", 
+            options: [
+                "A. 感觉到强烈的窒息和崩溃感，脑海里全是“为什么这种事偏偏发生在我身上？”", 
+                "B. 全身紧绷，怒火从中燃起，立刻想要找柜台理论，非要讨个说法不可", 
+                "C. 呼吸一紧但瞬间冷静下来，一边走出人群打电话解释，一边疯狂刷手机寻找高铁或租车方案", 
+                "D. 沉默地叹了口气，觉得这也许是天意，干脆找个位置坐下，开始刷视频来消磨这种无力感"
+            ] 
+        },
+        { 
+            q: "【职场风波】周五下午，办公室的阳光有些刺眼。就在你准备关机时，猛然发现交给老板的那份核心文件中有一个细微的数据错误。目前还没人察觉，若被发现可能折损你的专业信誉。你会？", 
+            options: [
+                "A. 迅速关掉屏幕，告诉自己：“只要我不知道，它就不存在。”周末绝不给心情找麻烦", 
+                "B. 虽然内心纠结，但最终决定赌一把，心存侥幸地认为老板工作太忙根本不会看这些细节", 
+                "C. 哪怕已经很累了，依然立刻重写修改并发送，附上一句坦诚的道歉，哪怕这显得有些粗心", 
+                "D. 陷入极度的自我谴责中，不仅立刻重发，甚至整个周末都会为此失眠，反复复盘出错的原因"
+            ] 
+        },
+        { 
+            q: "【异国迷途】你身处一个语言完全不通、环境古老又陌生的小镇。因为是公司团建所以给了你半天的自由活动时间。接下来你会？", 
+            options: [
+                "A. 寻找一家看起来最现代、有连锁品牌感的咖啡馆躲进去，和熟悉的朋友聊天直到集合", 
+                "B. 严格紧跟大部队或导游，绝对不让自己处于“落单”状态，安全感对你来说高于一切", 
+                "C. 在热闹的集市中漫步，挑选当地的小玩意，像个观察者一样记录生活，但保持适度的社交距离", 
+                "D. 感到肾上腺素激增，独自钻进最深最暗的小巷，尝试那些看起来长得奇形怪状的当地街头食物"
+            ] 
+        },
+        { 
+            q: "【社交突发】在一场高级社交晚宴上，为了款待重要伙伴，你穿着最心爱的礼服。一名新手服务员由于过于紧张，将一碗滚烫的浓汤直接泼到了你身上。在那一瞬间，你最本能的举动是？", 
+            options: [
+                "A. 声音瞬间升高，严厉地斥责对方缺乏专业训练，并立刻要求经理出面商讨赔偿事宜", 
+                "B. 脸色阴沉如水，为了面子强忍着不发火，但会冷冰冰地命令对方：“立刻带我去处理。”", 
+                "C. 保持严肃但不失风度，告知对方下次要留心，要求换个位置，只想尽快把这件事解决掉", 
+                "D. 第一反应是去扶那个快哭出来的服务员，安慰对方别害怕，甚至会主动帮着清理桌上的残局"
+            ] 
+        },
+        { 
+            q: "【心理边界】经历了整整两周密集的社交工作，你扮演了一个完美的“社交者”。现在迎来了一个无任何干扰的周末。你的内心渴望如何重塑精神世界？", 
+            options: [
+                "A. 进行彻底的物理隔绝：关机、拉上窗帘、不回任何消息，拒绝和世界产生任何联系", 
+                "B. 仅仅约一个能够懂得你灵魂的朋友，进行一场深度对谈，交换彼此最近的秘密和感悟", 
+                "C. 去最热闹的人民广场或者演出现场，在人群的喧嚣中吸取能量，感受生命的鲜活", 
+                "D. 亲自组织一场超大的聚会，邀请尽可能多的朋友来狂欢，热闹才是治愈孤独的良药"
+            ] 
+        },
+        { 
+            q: "【情感考验】夜深了，你和伴侣窝在沙发上看电影。对方去洗澡时，茶几上的手机亮了，弹出一条语气极为暧昧的异性消息。那一刻，你真实的心理写照是？", 
+            options: [
+                "A. 心跳几乎停摆，背叛感瞬间侵占全身，手会不自觉地伸向手机，想解锁看个究竟", 
+                "B. 感到阵阵恶心，但由于强烈的自尊，你会装作没看见，只是在接下来的几天里不断阴阳怪气地试探", 
+                "C. 保持绝对冷静，等对方出来后，会举起手机以一种“开玩笑”但极具压迫感的口吻直接询问", 
+                "D. 强迫自己移开视线并迅速忘记，因为你深知一旦问出口，目前的平静生活就彻底毁了"
+            ] 
+        },
+        { 
+            q: "【道德抉择】深夜刷 App 时，你发现系统漏洞：原价数千元的商品现在只需 1 元即可下单，且大概率真能发货。面对这个“捡便宜”的机会，你会？", 
+            options: [
+                "A. 狂喜不已，发动所有能联系到的亲友疯狂下单，并觉得自己是这个时代的“聪明人”", 
+                "B. 怀着忐忑的心情尝试下单一个小件，观察商家的后续反应再做打算", 
+                "C. 觉得这种钱拿了不心安，直接退出界面，甚至会给商家客服留言提醒他们修复 Bug", 
+                "D. 默默地观察社交平台上的讨论，看别人是否下单成功，如果没风险我再去跟进"
+            ] 
+        },
+        { 
+            q: "【场面救赎】派对上，一个平时唯唯诺诺的老实人讲了一个极其冷场且尴尬的笑话。全场陷入了死一般的沉寂，那人尴尬得脸色由红转白。作为旁观者的你会？", 
+            options: [
+                "A. 假装正在看手机没听到，心里疯狂祈祷有人救场，但只要不牵扯到我怎么都行", 
+                "B. 发出极其夸张的大笑并带头鼓掌，大声喊道：“太冷了！讲得好！罚酒一杯！”强行拉满气氛", 
+                "C. 极其自然地接过话茬，分享一个自己更糗的经历，在大家笑声中不动声色地让那个老实人下台", 
+                "D. 忍不住吐槽一句：“这也太冷了吧，你是要冻死我们吗？”直接指出对方的失误"
+            ] 
+        },
+        { 
+            q: "【团队博弈】最后期限（Deadline）就在明天。你们小组的拖延症队友还没动一笔。你已经完成了你负责的所有任务，看着那个还是一片空白的进度条，你会？", 
+            options: [
+                "A. 愤怒到极点，但为了项目不挂科，只能一边咒骂一边熬通宵帮他把活全干了", 
+                "B. 直接在群里开火，下达最后的“死刑通知”，如果明天还没结果就直接举报给上级", 
+                "C. 只守好自己的那一亩三分地，项目搞砸了也无所谓，只要能向领导证明这不是我的错就行", 
+                "D. 开启“微观管理”模式，每隔一小时就打个电话盯着他，甚至手把手地教他怎么写"
+            ] 
+        },
+        { 
+            q: "【利益纠纷】那个欠了你钱却一直躲着不还的朋友，突然在朋友圈高调晒出了一只限量版名牌包。当你刷到这条动态时，你的第一反应是？", 
+            options: [
+                "A. 气得手指发抖，直接截图私发给对方质问，要求对方必须在今晚之前把钱吐出来", 
+                "B. 不直接提钱的事，但在评论区留下一句酸溜溜的话讽刺对方：“买包的钱比欠我的钱还多呀。”", 
+                "C. 委婉地发个私信，编造一个自己最近急需资金周转的苦衷，客客气气地求对方还钱", 
+                "D. 彻底看透了这个人，内心直接将其拉黑。虽然心疼钱，但为了体面，你会当成花钱买教训"
+            ] 
+        },
+        { 
+            q: "【友谊试金】一个与你能力、背景都相仿的好朋友，突然彩票中奖或事业暴富，一跃成为了“人上人”。当你独自一人坐在房间里回想这件事时？", 
+            options: [
+                "A. 发自内心地感到兴奋和振奋，仿佛通过他我也看到了成功的希望，离梦想更近了", 
+                "B. 陷入深深的虚无和焦虑中，会开始反复审视自己：“我到底哪里不如他？凭什么是他？”", 
+                "C. 潜意识里开始寻找他的“瑕疵”，认为他只是运气好，通过贬低他的成功来寻求内心平衡", 
+                "D. 迅速在脑海里勾勒计划，思考该如何维护这段关系，好让他成为我未来的助力或资源"
+            ] 
+        },
+        { 
+            q: "【权柄抗衡】面对领导制定的一项毫无逻辑、纯属浪费时间的“强制性规矩”（比如必须手抄几千字的心得体会），你会采取什么态度？", 
+            options: [
+                "A. 虽然内心极度反感，但为了保住饭碗和安全感，会默默地、老老实实地将其写完", 
+                "B. 积极寻找系统的漏洞（比如找 AI 代写或代抄人员），只要能应付过去，绝不浪费一分精力", 
+                "C. 顶着巨大的职场压力，在公开会议上当众提出质疑，哪怕成为“刺头”也要要求废除这种规则", 
+                "D. 直接拒绝执行这种侮辱智商的任务，并开始寻找下家准备辞职，绝不受这种委屈"
+            ] 
+        },
+        { 
+            q: "【背叛边缘】你最好的朋友为了融入另一个圈子，聚会时在你面前竟然把你的私密伤疤当成谈资讲给别人听。你会？", 
+            options: [
+                "A. 毫无商量余地地将其彻底拉黑，这种触碰底线的背叛在你的字典里没有“原谅”二字", 
+                "B. 表面上接受道歉，但在心里已经将其移除出信任名单。从此只做点头之交，再也不会交心", 
+                "C. 爆发出一场剧烈的争吵，但在对方的眼泪攻势下最终会心软，毕竟这么多年的感情舍不得断", 
+                "D. 假装原谅并保持现状，但会在暗中寻找机会，以同样的手段“报复”回去，让他也尝尝这滋味"
+            ] 
+        },
+        { 
+            q: "【危机瞬间】在重要客户的书房独处时，你不小心碰碎了一个极其昂贵的古董花瓶。此时四下无人，门外只有一只无辜的流浪狗。那一刻，你脑海中闪过的第一个念头是？", 
+            options: [
+                "A. 设法把流浪狗引进来，让它在碎片周围留下足迹，营造出是动物闯入并打碎的假象", 
+                "B. 迅速用纸巾包好大块的碎片，装进包里带走，希望能做到死无对证，假装它从未在那儿", 
+                "C. 调整摆放角度试图掩盖裂痕，给自己争取更多的撤离时间，能拖多久算多久", 
+                "D. 虽然心惊肉跳，但会站在原地等客户回来，如实告知情况并真诚道歉，愿意承担赔偿"
+            ] 
+        },
+        { 
+            q: "【权力终局】作为主管，你面临极其残酷的二选一裁员名额：A 是勤恳但平庸需要养家糊口的老员工；B 是傲慢但极具才华和能力的新人。为了部门的未来，你会选择？", 
+            options: [
+                "A. 裁掉 B，因为在情感上你无法接受让一个忠诚的老实人丢掉饭碗，做人要有温度", 
+                "B. 裁掉 A，作为理性的决策者，你必须为了效率和未来留下更强大的大脑，哪怕这很冷酷", 
+                "C. 陷入极度的精神内耗和自我折磨中，迟迟无法做出决定，总想寻找一种根本不存在的平衡", 
+                "D. 把决定权抛还给他们：让他们当众进行一场生死竞争，谁赢谁留，将人性博弈公开化"
+            ] 
+        }
+    ];
+
+    let currentIdx = 0;
+    let userAnswers = {};
+    let userInfo = { name: '', contact: '' };
+
+    function startTest() {
+        userInfo.name = document.getElementById('user-name').value.trim();
+        userInfo.contact = document.getElementById('user-contact').value.trim();
+        if(!userInfo.name || !userInfo.contact) { alert("请留下您的印记，以便报告指引归途。"); return; }
+        document.getElementById('welcome-step').style.display = 'none';
+        document.getElementById('quiz-step').style.display = 'block';
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const qData = quizData[currentIdx];
+        document.getElementById('q-meta').innerText = `SCENARIO ${currentIdx + 1} / ${quizData.length}`;
+        document.getElementById('q-text').innerText = qData.q;
+        document.getElementById('progress-inner').style.width = ((currentIdx + 1) / quizData.length * 100) + '%';
+        
+        const list = document.getElementById('option-list');
+        list.innerHTML = '';
+        qData.options.forEach((opt, idx) => {
+            const isSelected = (userAnswers[currentIdx] || []).includes(idx);
+            const div = document.createElement('div');
+            div.className = `option-card ${isSelected ? 'active' : ''}`;
+            div.innerText = opt;
+            div.onclick = () => {
+                if(!userAnswers[currentIdx]) userAnswers[currentIdx] = [];
+                const i = userAnswers[currentIdx].indexOf(idx);
+                if(i > -1) userAnswers[currentIdx].splice(i, 1);
+                else userAnswers[currentIdx].push(idx);
+                renderQuestion();
+            };
+            list.appendChild(div);
+        });
+
+        document.getElementById('btn-back').style.visibility = currentIdx === 0 ? 'hidden' : 'visible';
+        document.getElementById('btn-next').style.display = currentIdx === quizData.length - 1 ? 'none' : 'block';
+        document.getElementById('btn-submit').style.display = currentIdx === quizData.length - 1 ? 'block' : 'none';
+    }
+
+    function nextQ() {
+        if(!userAnswers[currentIdx] || userAnswers[currentIdx].length === 0) { alert("请在场景中做出您的抉择。"); return; }
+        currentIdx++; renderQuestion();
+        window.scrollTo(0,0);
+    }
+
+    function prevQ() {
+        if(currentIdx > 0) { currentIdx--; renderQuestion(); }
+    }
+
+    function submit() {
+        document.getElementById('quiz-step').style.display = 'none';
+        document.getElementById('loading').style.display = 'block';
+
+        let report = `【MBTI 沉浸式测评原始数据】\n被测者：${userInfo.name}\n联系方式：${userInfo.contact}\n\n`;
+        quizData.forEach((item, i) => {
+            const selectedArr = userAnswers[i] || [];
+            const selectedTexts = selectedArr.map(idx => item.options[idx]);
+            report += `情境 ${i+1}: ${item.q.substring(0, 30)}...\n抉择: ${selectedTexts.join(' | ')}\n\n`;
+        });
+
+        emailjs.send('service_q6lqv34', 'template_8zo4xqs', {
+            user_name: userInfo.name,
+            user_contact: userInfo.contact,
+            quiz_results: report
+        }).then(() => {
+            document.querySelector('.pulse-loader').innerHTML = '✨';
+            document.getElementById('status-h').innerText = "探索之旅已封存";
+            document.getElementById('status-p').innerText = "测评结果已通过时空信使发往您的邮箱，请耐心等待解析报告。";
+        });
+    }
+</script>
+</body>
+</html>
